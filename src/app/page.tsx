@@ -10,6 +10,7 @@ import { BrowseGrid } from "@/components/streaming/BrowseGrid";
 import { StudiosView } from "@/components/streaming/StudiosView";
 import { BrandView } from "@/components/streaming/BrandView";
 import { AnimeView } from "@/components/streaming/AnimeView";
+import { LiveTVView } from "@/components/streaming/LiveTVView";
 import { DetailModal } from "@/components/streaming/DetailModal";
 import { PlayerModal } from "@/components/streaming/PlayerModal";
 import { ViewType, MediaActions, PlayerTarget } from "@/components/streaming/types";
@@ -32,6 +33,16 @@ export default function Home() {
   const openPlayer = useCallback(
     (item: MediaItem, s?: number, e?: number) => {
       setPlayer({ item, season: s, episode: e });
+    },
+    []
+  );
+
+  // Live TV overlays (channel player / show episode) live inside LiveTVView —
+  // it reports them here so the Android back button can close them first
+  const livetvOverlayRef = useRef<{ close: () => void } | null>(null);
+  const setLivetvOverlay = useCallback(
+    (open: boolean, close?: () => void) => {
+      livetvOverlayRef.current = open && close ? { close } : null;
     },
     []
   );
@@ -89,7 +100,9 @@ export default function Home() {
           const l = layersRef.current;
           if (l.player) setPlayer(null);
           else if (l.trailer) setTrailer(null);
-          else if (l.detail) setDetail(null);
+          else if (l.view === "livetv" && livetvOverlayRef.current) {
+            livetvOverlayRef.current.close();
+          } else if (l.detail) setDetail(null);
           else if (l.brand) setBrand(null);
           else if (l.view !== "home" || l.query) {
             navigate("home");
@@ -121,6 +134,7 @@ export default function Home() {
         {view === "movies" && <BrowseGrid kind="movie" title="Movies" actions={actions} />}
         {view === "tv" && <BrowseGrid kind="tv" title="TV Shows" actions={actions} />}
         {view === "anime" && <AnimeView actions={actions} />}
+        {view === "livetv" && <LiveTVView onOverlay={setLivetvOverlay} />}
         {view === "studios" &&
           (brand ? (
             <BrandView
@@ -158,6 +172,7 @@ export default function Home() {
                   ["movies", "Movies"],
                   ["tv", "TV Shows"],
                   ["anime", "Anime"],
+                  ["livetv", "Live TV"],
                   ["studios", "Studios"],
                   ["mylist", "My List"],
                 ] as [ViewType, string][]

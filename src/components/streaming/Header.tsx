@@ -16,6 +16,7 @@ const NAV: { id: ViewType; label: string }[] = [
   { id: "movies", label: "Movies" },
   { id: "tv", label: "TV Shows" },
   { id: "anime", label: "Anime" },
+  { id: "livetv", label: "Live TV" },
   { id: "studios", label: "Studios" },
   { id: "mylist", label: "My List" },
 ];
