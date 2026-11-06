@@ -199,6 +199,28 @@ const NO_PEER_FAIL_MS = 45000;
  * server that is still delivering data is working — torrent sites are slow,
  * and abandoning a buffering server throws away everything it downloaded. */
 const STALL_FAIL_MS = 60000;
+/** Movies released within this window have no watchable copies in the wild —
+ *  the only torrents are camrip bait and malware fakes (measured live on
+ *  "Godzilla Minus Zero", day 3: 0 bytes in 60 s on every listed server). The
+ *  official trailer auto-starts instead; the server strip stays for anyone
+ *  who wants to try anyway. */
+const FRESH_RELEASE_DAYS = 30;
+
+/** tri-state: true = theatrical-fresh (trailer auto-starts), false = normal
+ *  torrent flow, null = release date not known yet (details still loading) */
+const freshReleaseState = (
+  type: string,
+  details: MediaDetails | null,
+  detailsFailed: boolean
+): boolean | null => {
+  if (type !== "movie") return false;
+  if (details?.release_date) {
+    const rd = new Date(details.release_date);
+    if (Number.isNaN(rd.getTime())) return false;
+    return (Date.now() - rd.getTime()) / 86400000 < FRESH_RELEASE_DAYS;
+  }
+  return detailsFailed ? false : null;
+};
 
 const fmtSize = (b: number) =>
   b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b >= 1e6 ? `${Math.round(b / 1e6)} MB` : b > 0 ? `${Math.round(b / 1e3)} KB` : "—";
@@ -251,6 +273,8 @@ export function PlayerModal({ target, actions, onClose }: PlayerModalProps) {
   const [episodes, setEpisodes] = useState<Episode[]>([]);
   const [epLoading, setEpLoading] = useState(() => type === "tv");
   const [details, setDetails] = useState<MediaDetails | null>(null);
+  /** details fetch failed — release freshness unknowable, use the normal flow */
+  const [detailsFailed, setDetailsFailed] = useState(false);
   const [showEpisodes, setShowEpisodes] = useState(false);
 
   const mounted = useMounted();
@@ -581,6 +605,20 @@ export function PlayerModal({ target, actions, onClose }: PlayerModalProps) {
   useEffect(() => {
     if (serversState !== "ready") return;
     if (manualIdx !== null || activeIdx !== null) return;
+    // theatrical-fresh movies: every torrent "server" is cam bait or a fake
+    // (day-3 measurement: 0 bytes in 60 s across the whole strip) — the
+    // official trailer is the auto-start instead of cycling dead servers
+    const fresh = freshReleaseState(type, details, detailsFailed);
+    if (fresh === null) return; // release date unknown yet — decide once it is
+    if (fresh && trailer) {
+      setManualIdx("trailer");
+      setServerFail(null);
+      setAutoNote(null);
+      setBanner(
+        "In theaters — streaming copies aren't available yet. Playing the official trailer."
+      );
+      return;
+    }
     if (servers.length > 0) {
       const best = pickDesktop(servers, loadDefaultQuality(type));
       const idx = best ? servers.indexOf(best) : 0;
@@ -588,7 +626,7 @@ export function PlayerModal({ target, actions, onClose }: PlayerModalProps) {
       setVideoState("loading");
       streamStartRef.current = Date.now();
     }
-  }, [serversState, servers, activeIdx, manualIdx, type]);
+  }, [serversState, servers, activeIdx, manualIdx, type, details, detailsFailed, trailer]);
 
   /** <video> onError: the stream request failed. Probe it once — a JSON
    *  error body (storage full / engine unavailable / release too large) is a
@@ -832,7 +870,7 @@ export function PlayerModal({ target, actions, onClose }: PlayerModalProps) {
     let cancelled = false;
     tmdb<MediaDetails>(`${type}/${target.item.id}`)
       .then((d) => !cancelled && setDetails(d))
-      .catch(() => {});
+      .catch(() => !cancelled && setDetailsFailed(true));
     return () => {
       cancelled = true;
     };

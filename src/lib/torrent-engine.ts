@@ -873,7 +873,7 @@ export function pickVideoFile(
   hintIdx: number | null,
   episodeHint?: EpisodeHint | null,
   yearHint?: number | null
-): { file: TorrentFile; index: number } {
+): { file: TorrentFile; index: number } | null {
   if (hintIdx !== null && hintIdx >= 0 && hintIdx < torrent.files.length) {
     const hinted = torrent.files[hintIdx];
     if (VIDEO_EXT_SCORE[extOf(hinted.name)] !== undefined) {
@@ -897,12 +897,12 @@ export function pickVideoFile(
     if (!best || score > best.score) best = { file, index, score };
   }
   if (best) return { file: best.file, index: best.index };
-  // desperate fallback: largest file whatever it is
-  let largestIdx = 0;
-  torrent.files.forEach((f, i) => {
-    if (f.length > torrent.files[largestIdx].length) largestIdx = i;
-  });
-  return { file: torrent.files[largestIdx], index: largestIdx };
+  // No playable candidate at all — the classic case is the malware fake
+  // ("… 1080p HD h264-GROUP" whose only payload is a .exe with faked seeds).
+  // Serving the largest file would stream an executable and stall the player
+  // for a full watchdog cycle; null makes the stream route refuse the server
+  // immediately so the rotation moves on.
+  return null;
 }
 
 /**

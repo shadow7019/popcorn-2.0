@@ -63,12 +63,25 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Torrent has no files" }, { status: 504 });
   }
 
-  const { file, index } = pickVideoFile(
+  const picked = pickVideoFile(
     torrent,
     fileIdx !== null ? Math.floor(fileIdx) : null,
     episodeHint ? { season: episodeHint.season, episode: episodeHint.episode, abs: absHint } : null,
     yearHint
   );
+  if (!picked) {
+    // the torrent's payload is not a video (executable/fake release) — refuse
+    // immediately instead of stalling until the player's watchdog fires
+    return NextResponse.json(
+      {
+        error: "No playable video file in this torrent",
+        detail: "The payload is not a video — this server is a fake release",
+        fatal: "payload",
+      },
+      { status: 422 }
+    );
+  }
+  const { file, index } = picked;
 
   // the file must fit in the remaining headroom: pieces are written to disk
   // as the browser requests them, and a file bigger than the free space hits

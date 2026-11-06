@@ -1622,7 +1622,14 @@ export async function searchTorrentSources(
   if (type === "tv" && isAnime && absEpisode != null) {
     for (const t of all) t.absEpisode = absEpisode;
   }
-  return merge(all);
+  // executable-bait releases ("… 1080p HD h264-GROUP.exe") are never playable:
+  // keep them out of the server strip entirely. The engine refuses non-video
+  // payloads at metadata time too — this just saves the strip a dead chip.
+  return merge(
+    all.filter(
+      (t) => !/\.(exe|scr|lnk|bat|cmd|msi|apk|vbs|dmg|jar|bin)\s*$/i.test(t.releaseName)
+    )
+  );
 }
 
 /** Cheap availability probe for the auto-content pipeline (Torrentio only). */
