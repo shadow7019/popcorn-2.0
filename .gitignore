@@ -58,3 +58,4 @@ core
 
 # 100MB+ build artifacts live on GitHub Releases, never in git
 **/*.dmg
+.android-user/

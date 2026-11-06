@@ -1,5 +1,6 @@
 node_modules/
-# generated native projects (recreate with `npx cap add android|ios`)
-android/
+# ios/ is generated on a Mac (`npx cap add ios`); android/ IS committed —
+# its own .gitignore filters build outputs (this dir was lost once because
+# it was ignored here; do not re-add)
 ios/
 .DS_Store

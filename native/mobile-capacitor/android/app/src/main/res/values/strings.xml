@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Popcorn Time</string>
+    <string name="title_activity_main">Popcorn Time</string>
+    <string name="package_name">space.otama.app</string>
+    <string name="custom_url_scheme">space.otama.app</string>
+</resources>
