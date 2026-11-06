@@ -47,11 +47,14 @@ export function verifyProxyUrl(url: string, sig: string): boolean {
   return got.length === expected.length && timingSafeEqual(got, expected);
 }
 
-/** basic SSRF guard — signed URLs still must be public https */
+/** basic SSRF guard — signed URLs must be public http(s). Many Indian IPTV
+ *  upstreams are plain HTTP (e.g. Colors HD at http://…:8080) — that is fine
+ *  here: browsers only ever talk to our own HTTPS route, the server fetches
+ *  the cleartext upstream itself. */
 export function isPublicHttpsUrl(raw: string): boolean {
   try {
     const u = new URL(raw);
-    if (u.protocol !== "https:") return false;
+    if (u.protocol !== "https:" && u.protocol !== "http:") return false;
     const h = u.hostname;
     if (h === "localhost" || h.endsWith(".local") || h.endsWith(".internal")) return false;
     if (/^127\.|^10\.|^192\.168\.|^169\.254\.|^0\.|^::1$|^\[?fd/i.test(h)) return false;

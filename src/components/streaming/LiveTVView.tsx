@@ -183,7 +183,7 @@ export function LiveTVView({
   }, [tab]);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-16 pt-6 md:px-8">
+    <div className="mx-auto max-w-6xl px-4 pb-16 pt-24 md:px-8 md:pt-28">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-black tracking-tight text-white">
