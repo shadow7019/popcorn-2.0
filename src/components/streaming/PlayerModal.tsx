@@ -84,7 +84,8 @@ const QUALITY_RANK: Record<string, number> = {
   "480p": 1,
   "720p": 2,
   "1080p": 3,
-  "2160p": 4,
+  "1440p": 4,
+  "2160p": 5,
 };
 
 const defaultQualityKey = (type: string) => `pt-default-quality-${type === "tv" ? "shows" : "movies"}`;
@@ -131,6 +132,14 @@ const pickDesktop = (rows: TorrentServer[], preferred: string): TorrentServer | 
   const worst = Math.min(...rows.map((s) => QUALITY_RANK[s.quality] ?? 9));
   return rows.filter((s) => (QUALITY_RANK[s.quality] ?? 9) === worst)[0];
 };
+
+/** H.265/HEVC payloads do not decode in Chromium (and in WebKit only with
+ *  hardware support): an auto-started HEVC row renders a black player, which
+ *  the user reads as "this server doesn't work". Keep the chip for manual
+ *  attempts, but auto-start an H.264/AVC row whenever one exists. */
+const isHevcOnly = (s: TorrentServer): boolean =>
+  /(?:x|h)[._ ]?265|\bhevc\b/i.test(s.releaseName) &&
+  !/(?:x|h)[._ ]?264|\bavc\b/i.test(s.releaseName);
 
 /** where Anikoto HLS rows sit relative to the torrent rows: they take the
  *  wheel while the player is undecided (an instant native start beats
@@ -620,7 +629,10 @@ export function PlayerModal({ target, actions, onClose }: PlayerModalProps) {
       return;
     }
     if (servers.length > 0) {
-      const best = pickDesktop(servers, loadDefaultQuality(type));
+      // HEVC-only rows sit in the strip for manual attempts but never take
+      // the auto-start when a decodable alternative exists
+      const decodable = servers.filter((s) => !isHevcOnly(s));
+      const best = pickDesktop(decodable.length ? decodable : servers, loadDefaultQuality(type));
       const idx = best ? servers.indexOf(best) : 0;
       setActiveIdx(idx);
       setVideoState("loading");

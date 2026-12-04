@@ -68,7 +68,8 @@ function parseSizeBytes(raw: string | undefined | null): number {
 
 function detectQuality(name: string): string {
   const n = name.toLowerCase();
-  if (/\b(2160p|4k)\b/.test(n)) return "2160p";
+  if (/\b(2160p|4k|4320p)\b/.test(n)) return "2160p";
+  if (/\b1440p\b/.test(n)) return "1440p";
   if (/\b1080p\b/.test(n)) return "1080p";
   if (/\b720p\b/.test(n)) return "720p";
   if (/\b480p\b|\bdvdrip\b|\bdvd\b/.test(n)) return "480p";
@@ -722,7 +723,15 @@ interface PopcornRuTorrent {
 
 interface PopcornRuDetail {
   torrents?: unknown;
-  episodes?: { season?: number; episode?: number; torrents?: unknown }[];
+  episodes?: {
+    season?: number;
+    episode?: number;
+    /** legacy popcorn catalogues key daily-show entries by broadcast date
+     *  (epoch seconds) instead of season/episode numbers */
+    first_aired?: number | string;
+    date_based?: boolean;
+    torrents?: unknown;
+  }[];
 }
 
 /** Magnet rows hide at either depth: movies nest language → quality →
@@ -779,9 +788,22 @@ async function providerPopcornRu(
   if (type === "movie") {
     rows = popcornRuRows(detail.torrents);
   } else {
-    const ep = (detail.episodes ?? []).find(
-      (e) => e.season === ctx.season && e.episode === ctx.episode
-    );
+    const eps = detail.episodes ?? [];
+    const ep =
+      eps.find((e) => e.season === ctx.season && e.episode === ctx.episode) ??
+      // date-based entries (daily shows such as Bigg Boss) carry broadcast
+      // dates instead of usable S/E numbers — match the requested episode's
+      // air date, with a ±36 h window for timezone drift in the legacy data
+      (ctx.airDate
+        ? eps.find((e) => {
+            const fa = Number(e.first_aired);
+            if (!Number.isFinite(fa) || fa <= 0) return false;
+            return (
+              Math.abs(fa * 1000 - Date.parse(`${ctx.airDate}T00:00:00Z`)) <=
+              36 * 3600 * 1000
+            );
+          })
+        : null);
     rows = popcornRuRows(ep?.torrents);
   }
   const out: TorrentSource[] = [];
@@ -815,7 +837,13 @@ async function providerPopcornRu(
       peers: Number(t.peer) || 0,
       sizeBytes: Number(t.size) || 0,
       provider: "PopcornRU",
-      quality: t.quality || detectQuality(releaseName),
+      // the catalog's legacy quality labels lie ("480p" stamped on a
+      // 1440p H.265 pack) — the release name is ground truth when it
+      // parses to a real tier; otherwise trust the catalog label
+      quality:
+        detectQuality(releaseName) !== "unknown"
+          ? detectQuality(releaseName)
+          : t.quality || "unknown",
       fileIdx: null,
       match,
       score: 0,
