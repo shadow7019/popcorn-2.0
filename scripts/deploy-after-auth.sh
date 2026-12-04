@@ -9,6 +9,11 @@ MAX_WAIT="${1:-840}"   # seconds to wait for approval
 
 resp=$(curl -sS -m 20 -X POST https://antideploy.com/api/v1/device/code -H 'Content-Type: application/json' -d '{}')
 DEVICE_CODE=$(printf '%s' "$resp" | python3 -c "import json,sys;print(json.load(sys.stdin)['deviceCode'])")
+# persist the code: the poller can die to a sandbox recycle mid-wait, and a
+# fresh poller (or a direct POST /device/token) must be able to resume with
+# the SAME deviceCode — the user's approval would otherwise be wasted
+printf '%s' "$resp" > "$PROJECT_DIR/tool-results/adi-device-code.json"
+chmod 600 "$PROJECT_DIR/tool-results/adi-device-code.json"
 printf '%s' "$resp" | python3 -c "
 import json, sys
 d = json.load(sys.stdin)
@@ -36,6 +41,7 @@ fd = os.open(cfg, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
 os.write(fd, json.dumps({'token': tok}).encode())
 os.close(fd)"
     echo "AUTH OK"
+    rm -f "$PROJECT_DIR/tool-results/adi-device-code.json"
     break
   fi
 done
