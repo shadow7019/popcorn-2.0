@@ -200,13 +200,25 @@ export interface EmbedHealth {
 
 const ARCHIVE_ID = "otama-direct";
 /** Mark a server failed when the swarm gives us nothing at all. Trackers
- * usually announce within 10-30 s — a healthy server still looks peer-less at
- * 18 s, so the window must outlast the announce cycle before calling a server
- * dead. Nothing switches automatically: the panel explains and the user picks. */
+ *  usually announce within 10-30 s — a healthy server still looks peer-less at
+ *  18 s, so the window must outlast the announce cycle before calling a server
+ *  dead. Nothing switches automatically: the panel explains and the user picks. */
 const NO_PEER_FAIL_MS = 45000;
+/** Small swarms announce and unchoke slowly: with only a handful of seeds a
+ *  live torrent routinely shows 0 connected peers at 45 s and delivers its
+ *  first piece well past 60 s. Low-seed servers therefore get a longer window
+ *  before the watchdog calls them dead — switching "because of few seeds"
+ *  throws away a server that was about to play. */
+const SLOW_SWARM_NO_PEER_MS = 75000;
+const SLOW_SWARM_STALL_MS = 90000;
+/** A server is a slow swarm when its reported seed count is small. Count
+ *  staleness cuts both ways: PopcornRU scrapes often read 0 for swarm-alive
+ *  magnets, so a 0 is treated as "unknown, be patient" unless the WHOLE strip
+ *  reports zero (the all-dead shortcut below). */
+const SLOW_SWARM_SEEDS = 20;
 /** Mark failed only when progress has not moved ONE BIT for this long. A slow
- * server that is still delivering data is working — torrent sites are slow,
- * and abandoning a buffering server throws away everything it downloaded. */
+ *  server that is still delivering data is working — torrent sites are slow,
+ *  and abandoning a buffering server throws away everything it downloaded. */
 const STALL_FAIL_MS = 60000;
 /** Movies released within this window have no watchable copies in the wild —
  *  the only torrents are camrip bait and malware fakes (measured live on
@@ -779,10 +791,16 @@ export function PlayerModal({ target, actions, onClose }: PlayerModalProps) {
         }
         const elapsed = Date.now() - streamStartRef.current;
         // a list where every source reported 0 seeders gets a shorter
-        // no-peer window — there is no swarm that could announce late
+        // no-peer window — there is probably no swarm that could announce
+        // late (though PopcornRU scrapes make a lone 0 unreliable). A
+        // low-seed swarm otherwise gets a LONGER window: small swarms
+        // announce and unchoke slowly, and switching "because of few seeds"
+        // abandons servers that were about to play.
         const allDead =
           serversRef.current.length > 0 && serversRef.current.every((s) => s.seeders === 0);
-        const noPeerMs = allDead ? 20000 : NO_PEER_FAIL_MS;
+        const slowSwarm = !allDead && (activeServer.seeders ?? 0) < SLOW_SWARM_SEEDS;
+        const noPeerMs = allDead ? 30000 : slowSwarm ? SLOW_SWARM_NO_PEER_MS : NO_PEER_FAIL_MS;
+        const stallMs = slowSwarm ? SLOW_SWARM_STALL_MS : STALL_FAIL_MS;
         if (elapsed > noPeerMs && (j.peers ?? 0) === 0 && progress === 0) {
           // this process has never connected a single peer AND two distinct
           // servers both burned their whole no-peer window ⇒ the host's egress
@@ -806,9 +824,13 @@ export function PlayerModal({ target, actions, onClose }: PlayerModalProps) {
               ? "No peers connected — this swarm looks dead, and the backend may block P2P. Pick another server."
               : "No peers connected on this server — its swarm looks dead. Pick another one."
           );
-        } else if (Date.now() - lastProgressAtRef.current > STALL_FAIL_MS) {
+        } else if (Date.now() - lastProgressAtRef.current > stallMs) {
           // not one new piece for the whole window — the swarm is truly dead
-          markServerFailed("Too slow — not a single piece arrived in 60 s. Pick another server.");
+          markServerFailed(
+            `Too slow — not a single piece arrived in ${Math.round(
+              stallMs / 1000,
+            )} s. Pick another server.`,
+          );
         }
       } catch {
         /* transient — next tick retries */
