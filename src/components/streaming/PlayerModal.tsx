@@ -801,7 +801,13 @@ export function PlayerModal({ target, actions, onClose }: PlayerModalProps) {
         const slowSwarm = !allDead && (activeServer.seeders ?? 0) < SLOW_SWARM_SEEDS;
         const noPeerMs = allDead ? 30000 : slowSwarm ? SLOW_SWARM_NO_PEER_MS : NO_PEER_FAIL_MS;
         const stallMs = slowSwarm ? SLOW_SWARM_STALL_MS : STALL_FAIL_MS;
-        if (elapsed > noPeerMs && (j.peers ?? 0) === 0 && progress === 0) {
+        // `ready` false = metadata still resolving (cold engine: 15-90 s) —
+        // peers cannot deliver before it lands, so that wait must never count
+        // as "no peers, swarm dead". Dead magnets still fail via the stall
+        // clock below. The all-dead shortcut keeps its fast window: no row in
+        // the strip saw a single seed, so patience is wasted there.
+        const metadataWaiting = j.ready === false && !allDead;
+        if (!metadataWaiting && elapsed > noPeerMs && (j.peers ?? 0) === 0 && progress === 0) {
           // this process has never connected a single peer AND two distinct
           // servers both burned their whole no-peer window ⇒ the host's egress
           // blocks P2P — every server would fail identically, so say so.
