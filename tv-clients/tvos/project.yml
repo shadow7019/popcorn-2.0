@@ -1,0 +1,35 @@
+# XcodeGen spec — generates PopcornTV.xcodeproj: `brew install xcodegen && xcodegen generate`
+# Requires Xcode with the tvOS simulator/platform (Xcode 15+).
+name: PopcornTV
+options:
+  bundleIdPrefix: app.popcorntime
+  deploymentTarget:
+    tvOS: "17.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    TARGETED_DEVICE_FAMILY: "3" # Apple TV only
+    INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+targets:
+  PopcornTV:
+    type: application
+    platform: tvOS
+    sources:
+      - path: Sources
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: Popcorn TV
+        CFBundleShortVersionString: "1.0.0"
+        CFBundleVersion: "1"
+        UILaunchScreen:
+          UIColorName: ""
+        # The wrapper only loads the HTTPS site itself, but the site streams
+        # HLS through same-origin HTTPS proxies; keep ATS strict except where
+        # some upstream channels are plain HTTP (they are proxied server-side,
+        # so in practice nothing cleartext reaches the client).
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: false
+        UIRequiresFullScreen: true
+        UIBackgroundModes:
+          - audio # keep live TV audio alive while the screen dims

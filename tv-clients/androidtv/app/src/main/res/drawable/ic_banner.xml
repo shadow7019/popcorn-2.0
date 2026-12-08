@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Leanback home-screen banner (required 320x180dp) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp"
+    android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#0b0b11" android:pathData="M0,0h320v180h-320z"/>
+    <path android:fillColor="#ef4444"
+        android:pathData="M40,90 m-28,0 a28,28 0 1,0 56,0 a28,28 0 1,0 -56,0"/>
+    <path android:fillColor="#ffffff" android:pathData="M60,74l-14,9l0,-18z"/>
+    <path android:fillColor="#ffffff"
+        android:pathData="M104,78h150v12h-150zM104,96h110v8h-110z"/>
+    <path android:fillColor="#666a75" android:pathData="M104,110h90v6h-90z"/>
+</vector>
