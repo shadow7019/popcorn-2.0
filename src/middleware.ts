@@ -8,7 +8,7 @@ import { NextRequest, NextResponse } from "next/server";
  * leaving ordinary Android phones untouched ("Android" without "TV"/"AFT").
  */
 const TV_UA =
-  /AppleTV|Apple\s?TV|Android\s?TV|AFT\w?\(|AFTM|Bravia|CrKey|GoogleTV|Fire\s?TV|NETCAST|PlayStation|PS5|PS4|SmartTV|SMART-TV|SONY-DTV|Tizen|Web0S|webOS\.TV|WebOS\s?TV[^;]*|Xbox|Viera|HbbTV/i;
+  /AppleTV|Apple\s?TV|Android\s?TV|AFT\w*|Bravia|CrKey|GoogleTV|Fire\s?TV|NETCAST|PlayStation|PS5|PS4|SmartTV|SMART-TV|SONY-DTV|Tizen|Web0S|webOS\.TV|WebOS\s?TV[^;]*|Xbox|Viera|HbbTV/i;
 
 export function middleware(req: NextRequest) {
   const ua = req.headers.get("user-agent") ?? "";
